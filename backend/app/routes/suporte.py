@@ -167,6 +167,7 @@ def novo_usuario():
     if request.method == 'POST':
         dados = {campo: (request.form.get(campo) or '').strip() for campo in CAMPOS_NOVO_USUARIO}
         dados['nome'] = ' '.join(dados['nome'].split())
+        dados['email'] = dados['email'].lower()
         if dados['classe_usuario'] != 'vendedor':
             dados['identificador_proposta_pf'] = ''
             dados['identificador_proposta_pj'] = ''
