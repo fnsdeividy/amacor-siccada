@@ -4,6 +4,15 @@ import os
 from datetime import timedelta, datetime
 
 
+def normalizar_email(email):
+    """E-mail como é comparado no login: sem espaços nas pontas e minúsculo."""
+    return (email or '').strip().lower()
+
+# compara o e-mail gravado sem diferença de maiúsculas/espaços (o banco tem
+# e-mails cadastrados com maiúscula e espaço sobrando)
+EMAIL_IGUAL = "lower(trim(email)) = ?"
+
+
 def get_db_connection(database_path=None):
     """
     Retorna uma conexão com o banco de dados.
@@ -78,8 +87,8 @@ def mudar_senha(email, novasenha, database_path=None):
     cur = conn.cursor()
 
     usuario = query_db(
-            "SELECT * FROM usuarios WHERE email = ?", 
-            (email,), 
+            f"SELECT * FROM usuarios WHERE {EMAIL_IGUAL}",
+            (normalizar_email(email),),
             one=True
         )
 
@@ -87,8 +96,8 @@ def mudar_senha(email, novasenha, database_path=None):
            conn = db.connect(current_app.config['DATABASE'])
            cur = conn.cursor()
            cur.execute(
-               "UPDATE USUARIOS SET senha = ? WHERE email = ?",
-               (novasenha, email),
+               "UPDATE USUARIOS SET senha = ? WHERE id = ?",
+               (novasenha, usuario['id']),
            )
            
     conn.commit()
@@ -346,8 +355,8 @@ def senha_aleatoria(tamanho,email):
     database_path = None
     conn = get_db_connection(database_path)
     cur = conn.cursor()
-    cur.execute("""
-        UPDATE usuarios SET senha = ? WHERE email = ?""", (senhahash, email))
+    cur.execute(f"""
+        UPDATE usuarios SET senha = ? WHERE {EMAIL_IGUAL}""", (senhahash, normalizar_email(email)))
     conn.commit()
     conn.close()
 
@@ -955,9 +964,9 @@ def get_email_user(email, database_path=None):
     conn = get_db_connection(database_path)
     cur = conn.cursor()
 
-    cur.execute("""
-        SELECT email FROM usuarios WHERE email = ?
-    """, (email,))
+    cur.execute(f"""
+        SELECT email FROM usuarios WHERE {EMAIL_IGUAL}
+    """, (normalizar_email(email),))
     
     resultado = cur.fetchone()
     
@@ -976,8 +985,8 @@ def get_usuario_por_email_senha(email, senha, database_path=None):
     garantir_coluna_ativo(conn)  # o login confere usuarios.ativo
     cur = conn.cursor()
     cur.execute(
-        "SELECT * FROM usuarios WHERE email = ? AND senha = ?",
-        (email, senha)
+        f"SELECT * FROM usuarios WHERE {EMAIL_IGUAL} AND senha = ? ORDER BY id",
+        (normalizar_email(email), senha)
     )
     usuario = cur.fetchone()
     conn.close()
@@ -992,7 +1001,7 @@ def usuario_existe_por_email(email, database_path=None):
 
     conn = get_db_connection(database_path)
     cur = conn.cursor()
-    cur.execute("SELECT 1 FROM usuarios WHERE email = ? LIMIT 1", (email,))
+    cur.execute(f"SELECT 1 FROM usuarios WHERE {EMAIL_IGUAL} LIMIT 1", (normalizar_email(email),))
     existe = cur.fetchone() is not None
     conn.close()
     return existe

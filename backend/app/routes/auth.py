@@ -6,6 +6,7 @@ from app.models.database import (
     usuario_existe_por_cpf,
     cadastrar_usuario,
     corretora_existe_por_cnpj,
+    normalizar_email,
 )
 from app.utils import login_required, hierarquia
 from ..verifix import verificar_injection
@@ -16,7 +17,7 @@ auth_bp = Blueprint('auth', __name__)
 def login():
     from ..cripto import hash_senha
     if request.method == 'POST':
-        email = request.form['email']
+        email = request.form['email'].strip()
         senha = request.form['senha']
 
         if verificar_injection([email, senha]):
@@ -72,7 +73,7 @@ def cadastrar():
         nome_format = nome.strip()  # Remove espaços em branco extras
         nome = nome_format  # Formata o nome para ter a primeira letra maiúscula
         cpf= request.form['cpf']
-        email = request.form['email']
+        email = normalizar_email(request.form['email'])
         senha = request.form['senha']
         tipo_usuario = request.form['tipo_usuario']
         classe_usuario = request.form['classe_usuario']
@@ -154,7 +155,8 @@ def esqueci_senha():
             return redirect(url_for('auth.esqueci_senha'))
 
         confirmar_email= get_email_user(email)
-        if email == confirmar_email:
+        if confirmar_email:
+            email = confirmar_email  # o e-mail como está gravado
             # Gera um token de redefinição de senha
             from ..api_conex.conections import email_gmail, redefinir_senha
             from ..models.database import senha_aleatoria
