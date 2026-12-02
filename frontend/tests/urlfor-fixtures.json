@@ -2106,6 +2106,22 @@
   "/suporte/usuarios/42/ativo?filtro=sim&lista=todos"
  ],
  [
+  "suporte.alterar_acesso_extra",
+  {
+   "usuario_id": "42"
+  },
+  "/suporte/usuarios/42/acesso-extra"
+ ],
+ [
+  "suporte.alterar_acesso_extra",
+  {
+   "usuario_id": "42",
+   "filtro": "sim",
+   "lista": "todos"
+  },
+  "/suporte/usuarios/42/acesso-extra?filtro=sim&lista=todos"
+ ],
+ [
   "static",
   {
    "filename": "css/estilos.css"

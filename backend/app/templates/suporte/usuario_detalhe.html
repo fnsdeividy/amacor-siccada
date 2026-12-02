@@ -20,6 +20,15 @@
         <dd>
             {% if campo.coluna == 'ativo' %}
                 {{ 'Ativo' if campo.valor == 1 else 'Inativo' }}
+            {% elif campo.coluna == 'acessos_extras' %}
+                {% for acesso in acessos_extras %}
+                <form method="POST" action="{{ url_for('suporte.alterar_acesso_extra', usuario_id=usuario.id) }}">
+                    {{ acesso.rotulo }}: {{ 'Liberado' if acesso.liberado else 'Sem acesso' }}
+                    <input type="hidden" name="acesso" value="{{ acesso.valor }}">
+                    <input type="hidden" name="liberar" value="{{ '0' if acesso.liberado else '1' }}">
+                    <button type="submit" class="btn">{{ 'Retirar' if acesso.liberado else 'Liberar' }}</button>
+                </form>
+                {% endfor %}
             {% elif campo.valor is none or campo.valor == '' %}
                 —
             {% else %}

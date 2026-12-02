@@ -1314,6 +1314,17 @@
    ]
   }
  ],
+ "suporte.alterar_acesso_extra": [
+  {
+   "rule": "/suporte/usuarios/<int:usuario_id>/acesso-extra",
+   "methods": [
+    "POST"
+   ],
+   "args": [
+    "usuario_id"
+   ]
+  }
+ ],
  "suporte.alterar_ativo": [
   {
    "rule": "/suporte/usuarios/<int:usuario_id>/ativo",

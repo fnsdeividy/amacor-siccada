@@ -15,7 +15,7 @@ def registrar_autorizacao_app():
     
     
 @amatiss_bp.route('/render_aut_cpx')
-@acesso('autorizacao', 'administrativo')
+@acesso('autorizacao', 'administrativo', extra='alta_complexidade')
 def render_aut_cpx():
     from ..models.database import get_autorizacoes_pendentes_cpx
     
@@ -65,7 +65,7 @@ def render_aut_cpx():
 
 
 @amatiss_bp.route('/detalhes_autorizacao/<int:autorizacao_id>')
-@acesso('autorizacao', 'administrativo')
+@acesso('autorizacao', 'administrativo', extra='alta_complexidade')
 def detalhes_autorizacao(autorizacao_id):
     """Retorna os detalhes de uma autorização específica em formato JSON"""
     from ..models.database import get_autorizacao_cpx_by_id
@@ -79,7 +79,7 @@ def detalhes_autorizacao(autorizacao_id):
 
 
 @amatiss_bp.route('/processar_autorizacao', methods=['POST'])
-@acesso('autorizacao', 'administrativo')
+@acesso('autorizacao', 'administrativo', extra='alta_complexidade')
 def processar_autorizacao():
     """Processa aprovação ou recusa de uma autorização"""
     from ..models.database import atualizar_status_autorizacao_cpx
@@ -130,7 +130,7 @@ def processar_autorizacao():
 
 
 @amatiss_bp.route('/atribuir_responsavel', methods=['POST'])
-@acesso('autorizacao', 'administrativo')
+@acesso('autorizacao', 'administrativo', extra='alta_complexidade')
 def atribuir_responsavel():
     """Atribui o usuário logado como responsável pela autorização"""
     from ..models.database import atribuir_auditor_responsavel
@@ -196,7 +196,7 @@ def servir_documento(filename):
 
 
 @amatiss_bp.route('/analisar_autorizacao/<int:autorizacao_id>')
-@acesso('autorizacao', 'administrativo')
+@acesso('autorizacao', 'administrativo', extra='alta_complexidade')
 def analisar_autorizacao(autorizacao_id):
     """Tela completa para análise detalhada da autorização"""
     from ..models.database import get_autorizacao_cpx_by_id

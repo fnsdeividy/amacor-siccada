@@ -3737,6 +3737,7 @@ def get_usuario_admin(usuario_id, database_path=None):
     conn = get_db_connection(database_path)
     try:
         garantir_coluna_ativo(conn)
+        garantir_coluna_acessos_extras(conn)
         cur = conn.cursor()
         cur.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,))
         row = cur.fetchone()
@@ -3762,6 +3763,103 @@ def definir_usuario_ativo(usuario_id, ativo, database_path=None):
     # este processo passa a ver a mudança na hora; os outros, em poucos segundos
     _inativos_cache['lido_em'] = None
     return alterados > 0
+
+
+# Acessos extras: telas liberadas para um usuário específico além das da
+# área dele (tipo_usuario). Gravados em usuarios.acessos_extras como lista
+# separada por vírgula, ex.: 'alta_complexidade'.
+ACESSOS_EXTRAS = {
+    'alta_complexidade': 'Exames de alta complexidade',
+}
+_coluna_acessos_extras_ok = False
+
+
+def garantir_coluna_acessos_extras(conn):
+    """Cria usuarios.acessos_extras (vazia) se o banco ainda não tiver a coluna."""
+    global _coluna_acessos_extras_ok
+    if _coluna_acessos_extras_ok:
+        return
+    cur = conn.cursor()
+    if 'acessos_extras' not in _colunas_usuarios(cur):
+        try:
+            cur.execute("ALTER TABLE usuarios ADD COLUMN acessos_extras TEXT")
+            conn.commit()
+            print("[usuarios] coluna 'acessos_extras' criada")
+        except db.Error:
+            # outro processo pode ter criado a coluna ao mesmo tempo
+            conn.rollback()
+            if 'acessos_extras' not in _colunas_usuarios(cur):
+                raise
+    else:
+        conn.commit()  # encerra a transação aberta pela consulta das colunas
+    _coluna_acessos_extras_ok = True
+
+
+def separar_acessos_extras(valor):
+    """'a, b' -> ['a', 'b'] (só os acessos que o sistema conhece, sem repetir)."""
+    vistos = []
+    for parte in str(valor or '').split(','):
+        parte = parte.strip()
+        if parte in ACESSOS_EXTRAS and parte not in vistos:
+            vistos.append(parte)
+    return vistos
+
+
+# usuários com cada acesso extra, relidos do banco a cada poucos segundos
+# (mesma ideia de ids_usuarios_inativos): liberar ou tirar vale sem novo login
+_acessos_extras_cache = {'por_acesso': {}, 'lido_em': None}
+
+
+def ids_com_acesso_extra(acesso, database_path=None):
+    import time
+    agora = time.monotonic()
+    lido_em = _acessos_extras_cache['lido_em']
+    if lido_em is None or agora - lido_em >= INATIVOS_TTL_SEGUNDOS:
+        conn = get_db_connection(database_path)
+        try:
+            garantir_coluna_acessos_extras(conn)
+            cur = conn.cursor()
+            cur.execute("SELECT id, acessos_extras FROM usuarios "
+                        "WHERE acessos_extras IS NOT NULL AND acessos_extras <> ''")
+            por_acesso = {}
+            for row in cur.fetchall():
+                for item in separar_acessos_extras(row['acessos_extras']):
+                    por_acesso.setdefault(item, set()).add(row['id'])
+        finally:
+            conn.close()
+        _acessos_extras_cache['por_acesso'] = {k: frozenset(v) for k, v in por_acesso.items()}
+        _acessos_extras_cache['lido_em'] = agora
+    return _acessos_extras_cache['por_acesso'].get(acesso, frozenset())
+
+
+def definir_acesso_extra(usuario_id, acesso, liberar, database_path=None):
+    """Liga (True) ou desliga (False) um acesso extra do usuário. True se o usuário existe."""
+    if acesso not in ACESSOS_EXTRAS:
+        raise ValueError(f'acesso extra desconhecido: {acesso}')
+    conn = get_db_connection(database_path)
+    try:
+        garantir_coluna_acessos_extras(conn)
+        cur = conn.cursor()
+        cur.execute("SELECT acessos_extras FROM usuarios WHERE id = ?", (usuario_id,))
+        row = cur.fetchone()
+        if not row:
+            conn.commit()
+            return False
+        atuais = separar_acessos_extras(row['acessos_extras'])
+        if liberar and acesso not in atuais:
+            atuais.append(acesso)
+        elif not liberar and acesso in atuais:
+            atuais.remove(acesso)
+        cur.execute("UPDATE usuarios SET acessos_extras = ? WHERE id = ?",
+                    (','.join(atuais) or None, usuario_id))
+        conn.commit()
+    except db.Error:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    _acessos_extras_cache['lido_em'] = None
+    return True
 
 
 def _so_digitos(valor):
