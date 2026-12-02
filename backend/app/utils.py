@@ -18,7 +18,25 @@ def login_required(func):
     return wrapper
 
 
-def acesso(*tipos_requeridos):
+def _tem_acesso_extra(extra):
+    """True se o usuário logado recebeu o acesso extra pela tela do suporte."""
+    user_id = session.get('user_id')
+    if not extra or user_id is None:
+        return False
+    from app.models.database import ids_com_acesso_extra
+    try:
+        return user_id in ids_com_acesso_extra(extra)
+    except Exception as e:  # noqa: BLE001 - na dúvida, vale só a área do usuário
+        print(f"[acesso] não foi possível conferir o acesso extra '{extra}': {e}")
+        return False
+
+
+def acesso(*tipos_requeridos, extra=None):
+    """
+    Libera a rota para as áreas (tipo_usuario) listadas e para 'dev'.
+    extra: nome de um acesso extra (models.database.ACESSOS_EXTRAS) que
+    também libera a rota para quem o recebeu, seja qual for a área.
+    """
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -27,7 +45,7 @@ def acesso(*tipos_requeridos):
                 return func(*args, **kwargs)
             print(tipo_usuario)
             print(tipos_requeridos)
-            if tipo_usuario not in tipos_requeridos:
+            if tipo_usuario not in tipos_requeridos and not _tem_acesso_extra(extra):
                 # Redireciona para a rota apropriada se o tipo não for permitido
                 return redirect(url_for('auth.redirecionar_usuario', tipo_usuario=tipo_usuario))
             return func(*args, **kwargs)

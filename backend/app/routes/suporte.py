@@ -9,12 +9,15 @@ ninguém mais quando a lista de classes é só 'dev').
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 from app.models.database import (
+    ACESSOS_EXTRAS,
     conflitos_novo_usuario,
+    definir_acesso_extra,
     criar_usuario_admin,
     definir_usuario_ativo,
     get_usuario_admin,
     listar_usuarios_admin,
     resumo_usuarios_admin,
+    separar_acessos_extras,
 )
 from app.utils import hierarquia, login_required
 from ..verifix import verificar_injection
@@ -34,6 +37,7 @@ ROTULOS_USUARIO = {
     'classe_usuario': 'Classe (hierarquia)',
     'ativo': 'Situação',
     'autorizado': 'Autorizado (campo antigo)',
+    'acessos_extras': 'Acessos extras',
     'preferencias_wpp': 'Preferências de WhatsApp',
     'identificador_proposta_pf': 'Identificador de proposta PF',
     'identificador_proposta_pj': 'Identificador de proposta PJ',
@@ -220,10 +224,16 @@ def usuario_detalhe(usuario_id):
         {'coluna': coluna, 'rotulo': ROTULOS_USUARIO.get(coluna, coluna), 'valor': valor}
         for coluna, valor in usuario.items()
     ]
+    liberados = separar_acessos_extras(usuario.get('acessos_extras'))
+    acessos_extras = [
+        {'valor': valor, 'rotulo': rotulo, 'liberado': valor in liberados}
+        for valor, rotulo in ACESSOS_EXTRAS.items()
+    ]
     return render_template(
         'suporte/usuario_detalhe.html',
         usuario=usuario,
         campos=campos,
+        acessos_extras=acessos_extras,
         usuario_logado_id=session.get('user_id'),
     )
 
@@ -255,3 +265,30 @@ def alterar_ativo(usuario_id):
     else:
         flash(f"Usuário {usuario.get('nome')} desativado. Ele não consegue mais entrar e a sessão aberta foi encerrada.")
     return redirect(destino)
+
+
+@suporte_bp.route('/usuarios/<int:usuario_id>/acesso-extra', methods=['POST'])
+@login_required
+@hierarquia('dev')
+def alterar_acesso_extra(usuario_id):
+    """Libera ou tira de um usuário uma tela fora da área dele (ACESSOS_EXTRAS)."""
+    acesso = request.form.get('acesso')
+    valor = request.form.get('liberar')
+    if acesso not in ACESSOS_EXTRAS or valor not in ('0', '1'):
+        abort(400)
+    liberar = valor == '1'
+
+    usuario = get_usuario_admin(usuario_id)
+    if not usuario:
+        flash('Usuário não encontrado.')
+        return redirect(url_for('suporte.usuarios'))
+
+    definir_acesso_extra(usuario_id, acesso, liberar)
+    print(f"[suporte] acesso extra '{acesso}' {'liberado para' if liberar else 'retirado de'} "
+          f"{usuario_id} ({usuario.get('email')}) por {session.get('user_id')} ({session.get('user_nome')})")
+    rotulo = ACESSOS_EXTRAS[acesso]
+    if liberar:
+        flash(f"{usuario.get('nome')} agora tem acesso a {rotulo}.")
+    else:
+        flash(f"{usuario.get('nome')} não tem mais acesso a {rotulo}.")
+    return redirect(url_for('suporte.usuario_detalhe', usuario_id=usuario_id))
