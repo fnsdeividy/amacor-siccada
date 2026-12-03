@@ -11,6 +11,7 @@ from app.utils import (
     acesso,
     hierarquia,
     allowed_document_file,
+    DOCUMENTO_EXTENSOES_TEXTO,
     get_proposta_zip_path,
     append_file_to_proposta_zip,
     merge_zip_bytes_into_proposta_zip,
@@ -323,10 +324,15 @@ def adicionar_doc():
     proposta = request.args.get('proposta')
     print(f"Proposta recebida: {proposta}")
 
+    def voltar_ao_upload():
+        # erro no envio volta para a tela de anexar (com a mensagem); o GET
+        # desta rota manda para a lista de contratos e a mensagem se perdia
+        return redirect(url_for('cad.render_page_doc', proposta=proposta))
+
     if request.method == 'POST':
         if 'arquivos' not in request.files:
             flash('Nenhum arquivo selecionado.')
-            return redirect(request.url)
+            return voltar_ao_upload()
 
         arquivos = request.files.getlist('arquivos')
         base_folder = os.path.join(os.getcwd(), 'static', 'Documento_propostas')
@@ -334,7 +340,7 @@ def adicionar_doc():
 
         if not proposta:
             flash('Proposta não informada.')
-            return redirect(request.url)
+            return voltar_ao_upload()
 
         proposta_folder = os.path.join(base_folder, str(proposta))
         os.makedirs(proposta_folder, exist_ok=True)
@@ -347,19 +353,25 @@ def adicionar_doc():
 
         for arquivo in arquivos:
             if not arquivo or not allowed_document_file(arquivo.filename):
-                flash('Tipo de arquivo não permitido.')
-                return redirect(request.url)
+                flash(
+                    f'Tipo de arquivo não permitido: {arquivo.filename if arquivo else ""}. '
+                    f'Envie {DOCUMENTO_EXTENSOES_TEXTO}.',
+                    'error',
+                )
+                return voltar_ao_upload()
 
             nome_original = secure_filename(arquivo.filename)
-            if not nome_original:
-                flash('Nome de arquivo inválido.')
-                return redirect(request.url)
+            if not nome_original or '.' not in nome_original:
+                # ex.: nome só com caracteres especiais ("ção.pdf" vira "cao.pdf",
+                # mas "文件.pdf" vira só "pdf"): mantém a extensão original
+                ext_original = arquivo.filename.rsplit('.', 1)[1].lower()
+                nome_original = f'documento.{ext_original}'
 
             ext = nome_original.rsplit('.', 1)[1].lower()
             conteudo_arquivo = arquivo.read()
             if not conteudo_arquivo:
                 flash('Arquivo vazio ou inválido.')
-                return redirect(request.url)
+                return voltar_ao_upload()
 
             if ext == 'zip':
                 try:
@@ -372,7 +384,7 @@ def adicionar_doc():
                     )
                 except zipfile.BadZipFile:
                     flash(f'Arquivo ZIP inválido: {nome_original}', 'error')
-                    return redirect(request.url)
+                    return voltar_ao_upload()
             else:
                 if prefixo_documento or is_nota_fiscal_filename(nome_original):
                     nota_inclusa_detectada = True
@@ -384,12 +396,12 @@ def adicionar_doc():
                 )
                 if not nome_gravado:
                     flash('Não foi possível processar o nome do arquivo.')
-                    return redirect(request.url)
+                    return voltar_ao_upload()
                 total_salvos += 1
 
         if total_salvos == 0 and total_extraidos == 0:
             flash('Nenhum arquivo válido foi processado.', 'warning')
-            return redirect(request.url)
+            return voltar_ao_upload()
 
         atualizar_status_documentos_proposta(
             proposta,
