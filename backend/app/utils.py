@@ -152,10 +152,15 @@ def log_exclusao_proposta(proposta_id, motivo, valor_mensalidade, vidas, correto
         f.write(linha)
 
 
+# documentos de proposta: PDF, fotos/digitalizações (RG, comprovantes) e pacotes
+DOCUMENTO_EXTENSOES = {'pdf', 'jpg', 'jpeg', 'png', 'zip', 'rar'}
+DOCUMENTO_EXTENSOES_TEXTO = 'PDF, JPG, PNG, ZIP ou RAR'
+
+
 def allowed_document_file(filename, allowed_extensions=None):
     if allowed_extensions is None:
-        allowed_extensions = {'rar', 'zip', 'pdf'}
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in allowed_extensions
+        allowed_extensions = DOCUMENTO_EXTENSOES
+    return bool(filename) and '.' in filename and filename.rsplit('.', 1)[1].lower() in allowed_extensions
 
 
 NOTA_FISCAL_KEYWORDS = {
