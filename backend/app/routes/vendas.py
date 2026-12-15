@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, session,redirect,url_for, flash
-from ..models.database import query_db, salvar_venda, motivo_erro_venda, get_email, get_nome, get_status, listar_vendedor, get_corretoras_ext, listar_planos
+from ..models.database import query_db, salvar_venda, motivo_erro_venda, numero_proposta_inclusao, get_email, get_nome, get_status, listar_vendedor, get_corretoras_ext, listar_planos
 import re
 from app.utils import login_required, acesso, hierarquia
 from datetime import datetime
@@ -223,7 +223,7 @@ def inclusao_form():
         valor_venda_str = request.form.get('valor_venda', '0').replace('R$ ', '').strip()
 
         venda = {
-            "numero_proposta": request.form.get('numero_contrato'),
+            "numero_proposta": numero_proposta_inclusao(request.form.get('numero_contrato')),
             "data_venda": request.form.get('data_venda'),
             "tipo_contrato": request.form.get('tipo_contrato'),
             "tipo_produto": request.form.get('tipo_produto'),

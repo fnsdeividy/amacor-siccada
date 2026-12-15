@@ -145,6 +145,35 @@ def motivo_erro_venda(erro):
     return f"Erro inesperado ao salvar a venda ({type(erro).__name__}: {texto.splitlines()[0][:200] if texto else ''})."
 
 
+def numero_proposta_inclusao(numero_contrato, database_path=None):
+    """Número de proposta livre para uma inclusão no contrato.
+
+    A inclusão usa o número do contrato como proposta, mas `numero_proposta`
+    é único: a partir da segunda inclusão no mesmo contrato vira
+    CONTRATO-2, CONTRATO-3...
+    """
+    base = (numero_contrato or '').strip()
+    conn = get_db_connection(database_path)
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT numero_proposta FROM venda WHERE numero_proposta = ? OR numero_proposta LIKE ?",
+            (base, base + '-%'),
+        )
+        # no Postgres o LIKE vira ILIKE: compara sem diferenciar maiúsculas
+        usados = {(linha[0] or '').strip().lower() for linha in cur.fetchall()}
+    finally:
+        conn.close()
+    if base.lower() not in usados:
+        return base
+    maior = 1
+    for numero in usados:
+        sufixo = numero[len(base) + 1:]
+        if numero.startswith(base.lower() + '-') and sufixo.isdigit():
+            maior = max(maior, int(sufixo))
+    return f"{base}-{maior + 1}"
+
+
 def salvar_venda(venda, responsavel, titular, dependentes, database_path=None):
     from ..api_conex.conections import email_gmail, msg_email
     from ..verifix import validar_data_introduzida
