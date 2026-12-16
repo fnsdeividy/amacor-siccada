@@ -174,6 +174,58 @@ def numero_proposta_inclusao(numero_contrato, database_path=None):
     return f"{base}-{maior + 1}"
 
 
+_cpf_titular_repetivel_ok = False
+
+
+def garantir_cpf_titular_repetivel(conn):
+    """Tira a unicidade de titulares.cpf (uma vez por processo).
+
+    O banco veio do SQLite com `cpf TEXT NOT NULL UNIQUE`, mas a mesma pessoa
+    pode ser titular em mais de uma proposta: cada inclusão grava o incluído
+    como titular de uma proposta nova (CONTRATO-2...), e quem cancela e volta
+    também. Com o índice único, essas inclusões davam "Dados de titular já
+    cadastrado". Fica um índice comum no lugar, para as buscas por CPF.
+    """
+    global _cpf_titular_repetivel_ok
+    if _cpf_titular_repetivel_ok:
+        return
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT con.conname AS restricao, NULL AS indice
+              FROM pg_constraint con
+              JOIN pg_class tab ON tab.oid = con.conrelid
+             WHERE tab.relname = 'titulares' AND con.contype = 'u'
+               AND con.conkey = ARRAY[(SELECT attnum FROM pg_attribute
+                                        WHERE attrelid = tab.oid AND attname = 'cpf')]::int2[]
+            UNION ALL
+            SELECT NULL, idx.relname
+              FROM pg_index i
+              JOIN pg_class idx ON idx.oid = i.indexrelid
+              JOIN pg_class tab ON tab.oid = i.indrelid
+             WHERE tab.relname = 'titulares' AND i.indisunique AND NOT i.indisprimary
+               AND i.indnatts = 1
+               AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)
+               AND (SELECT attname FROM pg_attribute
+                     WHERE attrelid = tab.oid AND attnum = i.indkey[0]) = 'cpf'
+        """)
+        alvos = cur.fetchall()
+        for restricao, indice in alvos:
+            if restricao:
+                cur.execute(f'ALTER TABLE titulares DROP CONSTRAINT "{restricao}"')
+            else:
+                cur.execute(f'DROP INDEX IF EXISTS "{indice}"')
+            print(f"[titulares] unicidade de cpf removida: {restricao or indice}")
+        cur.execute("CREATE INDEX IF NOT EXISTS titulares_cpf_idx ON titulares (cpf)")
+        conn.commit()
+    except db.Error:
+        # outro processo pode ter feito o mesmo ao mesmo tempo; tenta de novo
+        # na próxima venda
+        conn.rollback()
+        return
+    _cpf_titular_repetivel_ok = True
+
+
 def salvar_venda(venda, responsavel, titular, dependentes, database_path=None):
     from ..api_conex.conections import email_gmail, msg_email
     from ..verifix import validar_data_introduzida
@@ -215,6 +267,7 @@ def salvar_venda(venda, responsavel, titular, dependentes, database_path=None):
                 )
 
         conn = get_db_connection(database_path)
+        garantir_cpf_titular_repetivel(conn)
         cur = conn.cursor()
 
         print('tentando salvar venda')
