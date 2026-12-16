@@ -64,7 +64,13 @@ TIPOS_INICIAIS = [
     ('Rede credenciada', 5, 'Assistencial', 'Tratada como assistencial (confirmar classificação)'),
     ('Carência / cobertura', 5, 'Assistencial', 'Tratada como assistencial (confirmar classificação)'),
     ('Outros (não assistencial)', 7, 'Não assistencial', 'RN 623, art. 11, até 7 dias úteis'),
+    ('Cancelamento de exame / consulta ou procedimento não realizado', 5, 'Assistencial',
+     'Tratada como assistencial (confirmar classificação e prazo)'),
 ]
+
+# Tipos que entraram depois da primeira carga: criados em bancos que já têm a
+# lista, se ainda não existir um tipo com o mesmo nome
+TIPOS_ACRESCENTADOS = ['Cancelamento de exame / consulta ou procedimento não realizado']
 
 # Feriados nacionais (a planilha pede para acrescentar os locais)
 FERIADOS_INICIAIS = [
@@ -167,6 +173,13 @@ def garantir_tabelas():
                 cur.executemany(
                     "INSERT INTO sac_tipos (nome, prazo_dias, classificacao, base_legal) VALUES (?, ?, ?, ?)",
                     TIPOS_INICIAIS)
+            else:
+                for tipo in TIPOS_INICIAIS:
+                    if tipo[0] in TIPOS_ACRESCENTADOS and not cur.execute(
+                            "SELECT 1 FROM sac_tipos WHERE nome = ?", (tipo[0],)).fetchone():
+                        cur.execute(
+                            "INSERT INTO sac_tipos (nome, prazo_dias, classificacao, base_legal) VALUES (?, ?, ?, ?)",
+                            tipo)
             if not cur.execute("SELECT 1 FROM sac_feriados LIMIT 1").fetchone():
                 cur.executemany("INSERT INTO sac_feriados (data, descricao) VALUES (?, ?)", FERIADOS_INICIAIS)
             if not cur.execute("SELECT 1 FROM sac_contador WHERE id = 1").fetchone():
