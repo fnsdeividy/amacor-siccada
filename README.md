@@ -38,6 +38,7 @@ use o comando `docker-compose`).
 | `DATABASE_URL` | Postgres (o compose já define) |
 | `SMTP_REMETENTE`, `SMTP_SENHA_APP` | e-mails de alerta e de "esqueci minha senha" |
 | `RAPIDOC_TOKEN`, `RAPIDOC_CLIENT_ID`, `KOMMO_CLIENT_ID`, `KOMMO_ACCESS_TOKEN` | integrações |
+| `INTEGRACAO_SITE_TOKEN` | token do site do plano para consultar beneficiários (`POST /api/integracao/beneficiario`); vazio desliga |
 | `PUBLIC_URL` | endereço público do sistema (link do QR code da entrevista) |
 | `SAC_REGISTRO_ANS`, `SAC_SEQUENCIAL_INICIAL` | protocolo do SAC: registro da operadora na ANS (padrão `412015`) e primeiro sequencial |
 | `DATA_DIR` | disco persistente para os arquivos gravados pelo sistema (produção) |
