@@ -53,6 +53,9 @@ services:
         sync: false
       - key: KOMMO_ACCESS_TOKEN
         sync: false
+      # o mesmo valor de SICCADA_API_TOKEN no back do amacor-site
+      - key: INTEGRACAO_SITE_TOKEN
+        sync: false
 
   # Front: build do React servido pelo nginx, que repassa /api e /static ao back
   - type: web

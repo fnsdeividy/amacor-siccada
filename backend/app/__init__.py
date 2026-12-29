@@ -14,6 +14,7 @@ from .routes.enfermagem import enfermagem_bp
 from .routes.amatiss import amatiss_bp
 from .routes.sac import sac_bp
 from .routes.suporte import suporte_bp
+from .routes.integracao import integracao_bp
 
 from datetime import timedelta
 import os
@@ -62,6 +63,7 @@ def create_app():
     app.register_blueprint(amatiss_bp, url_prefix='/amatiss')
     app.register_blueprint(sac_bp, url_prefix='/sac')
     app.register_blueprint(suporte_bp, url_prefix='/suporte')
+    app.register_blueprint(integracao_bp, url_prefix='/integracao')
 
     # as mesmas rotas em JSON sob /api, para o front React
     from . import api
@@ -83,7 +85,8 @@ def create_app():
             'auth.login', 'auth.cadastrar', 'static', 'api.teste_suri', 
             'api.get_boleto', 'auth.esqueci_senha', 'mantis.EverFlow', 'mantis.get_card', 'mantis.get_payment_app', 'mantis.get_especialidades_app', 'mantis.post_suspender_contrato',
             'enfermagem.declaracao', 'enfermagem.receber_entrevista', 'enfermagem.entrevista_concluida',
-            'mantis.autorizar_token', 'mantis.autorizar_tiss', 'mantis.registrar_cpx','mantis.get_autorizacoes', 'mantis.registrar_push'  # Mantendo a rota pública
+            'mantis.autorizar_token', 'mantis.autorizar_tiss', 'mantis.registrar_cpx','mantis.get_autorizacoes', 'mantis.registrar_push',  # Mantendo a rota pública
+            'integracao.beneficiario',  # autentica por token (routes/integracao.py)
         ]
             
         if 'user_id' not in session and request.endpoint not in rotas_publicas:
